@@ -109,6 +109,8 @@ With `nfs-accessType: cert` in the storage class, the connection to the NFS serv
 * The nodes need a kernel with `xprtsec` support for NFS (Linux 6.5 or a backport).
 * Enable `csimanila.clientCertificates` in the chart. It sets the options of the node service and runs `tlshd` on every node.
 
+The root of a share belongs to root. Set `fsGroupPolicy: File` for the protocol in `shareProtocols` of the chart if pods that don't run as root shall write to the volumes by means of `fsGroup`.
+
 Every node generates its own private key, which never leaves the node, and has Manila sign a certificate when the first such volume is mounted. The certificate is renewed when a third of its lifetime has passed, with retries every hour. The node plugin logs an error if that fails. Watch for it: a server that restarts refuses nodes with an expired certificate, and their mounts do not recover without a remount.
 
 The identity in the certificate is the project. All clusters of a project can therefore mount each other's shares of this kind, and a node can only use shares of one project.

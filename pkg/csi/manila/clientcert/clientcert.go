@@ -247,10 +247,10 @@ func (m *Manager) issue(ctx context.Context, issuer Issuer, identity, accessID s
 		return ErrNoServerCA
 	}
 
-	if err := m.writeFile(caFile, []byte(issued.CACertificates)); err != nil {
+	if err := m.writeFile(caFile, []byte(issued.CACertificates), 0644); err != nil {
 		return err
 	}
-	if err := m.writeFile(certFile, []byte(issued.Certificate)); err != nil {
+	if err := m.writeFile(certFile, []byte(issued.Certificate), 0644); err != nil {
 		return err
 	}
 
@@ -338,7 +338,7 @@ func (m *Manager) ensureKey() (*ecdsa.PrivateKey, error) {
 		return nil, fmt.Errorf("failed to encode the private key: %v", err)
 	}
 
-	return key, m.writeFile(keyFile, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der}))
+	return key, m.writeFile(keyFile, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der}), 0600)
 }
 
 func (m *Manager) readState() (*state, error) {
@@ -363,11 +363,12 @@ func (m *Manager) writeState(st *state) error {
 		return err
 	}
 
-	return m.writeFile(stateFile, data)
+	return m.writeFile(stateFile, data, 0600)
 }
 
-// writeFile replaces a file in one step, tlshd may read it at any time.
-func (m *Manager) writeFile(name string, data []byte) error {
+// writeFile replaces a file in one step, tlshd may read it at any time. tlshd
+// warns at every handshake if a certificate isn't 0644 or the key isn't 0600.
+func (m *Manager) writeFile(name string, data []byte, mode os.FileMode) error {
 	tmp, err := os.CreateTemp(m.dir, "."+name+".*") // created with mode 0600
 	if err != nil {
 		return err
@@ -375,6 +376,9 @@ func (m *Manager) writeFile(name string, data []byte) error {
 	defer os.Remove(tmp.Name())
 
 	_, err = tmp.Write(data)
+	if err == nil {
+		err = tmp.Chmod(mode)
+	}
 	if err == nil {
 		err = tmp.Sync()
 	}

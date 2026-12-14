@@ -128,10 +128,11 @@ func TestEnsureIssuesOnce(t *testing.T) {
 	entries, err := os.ReadDir(m.dir)
 	require.NoError(t, err)
 	assert.Len(t, entries, 4, "no temporary files are left")
+	modes := map[string]os.FileMode{keyFile: 0o600, stateFile: 0o600, certFile: 0o644, caFile: 0o644}
 	for _, e := range entries {
 		info, err := e.Info()
 		require.NoError(t, err)
-		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm(), e.Name())
+		assert.Equal(t, modes[e.Name()], info.Mode().Perm(), e.Name())
 	}
 }
 
