@@ -68,6 +68,10 @@ spec:
             --cluster-id=$(CLUSTER_NAME)
             {{- if $.Values.csimanila.searchOrder }}
             --search-order="{{ $.Values.csimanila.searchOrder }}"
+            {{- end }}
+            {{- if and $.Values.csimanila.clientCertificates.enabled (eq .protocolSelector "NFS") }}
+            --client-cert-dir=/var/lib/kubelet/plugins/{{ printf "%s.%s" .protocolSelector $.Values.driverName | lower }}/tls
+            --client-cert-secrets-dir=/etc/manila-csi/secrets
             {{- end }}'
           ]
           env:
@@ -95,6 +99,11 @@ spec:
             {{- if $.Values.csimanila.runtimeConfig.enabled }}
             - name: {{ .protocolSelector | lower }}-runtime-config-dir
               mountPath: /runtimeconfig
+              readOnly: true
+            {{- end }}
+            {{- if and $.Values.csimanila.clientCertificates.enabled (eq .protocolSelector "NFS") }}
+            - name: client-cert-secrets
+              mountPath: /etc/manila-csi/secrets
               readOnly: true
             {{- end }}
             - name: configdrive-dev
@@ -125,6 +134,14 @@ spec:
           configMap:
             name: manila-csi-runtimeconf-cm
         {{- end }}
+        {{- end }}
+        {{- if .Values.csimanila.clientCertificates.enabled }}
+        - name: client-cert-secrets
+          secret:
+            secretName: {{ .Values.csimanila.clientCertificates.secretName }}
+            # the plugin has to run for other shares even without the secret
+            optional: true
+            defaultMode: 0400
         {{- end }}
         - name: configdrive-dev
           hostPath:

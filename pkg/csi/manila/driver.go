@@ -62,6 +62,9 @@ type Driver struct {
 	csiClientBuilder    csiclient.Builder
 
 	pvcLister v1.PersistentVolumeClaimLister
+
+	clientCertDir        string
+	clientCertSecretsDir string
 }
 
 type DriverOpts struct {
@@ -81,6 +84,13 @@ type DriverOpts struct {
 	CSIClientBuilder    csiclient.Builder
 
 	PVCLister v1.PersistentVolumeClaimLister
+
+	// ClientCertDir is where the node service keeps the TLS client certificate
+	// for NFS shares. Such shares are refused if it is empty.
+	ClientCertDir string
+	// ClientCertSecretsDir is a mounted secret with the same keys as the node
+	// stage secret. It is used to renew the certificate.
+	ClientCertSecretsDir string
 }
 
 type staticMetadata struct {
@@ -158,6 +168,9 @@ func NewDriver(o *DriverOpts) (*Driver, error) {
 		csiClientBuilder:    o.CSIClientBuilder,
 		clusterID:           o.ClusterID,
 		pvcLister:           o.PVCLister,
+
+		clientCertDir:        o.ClientCertDir,
+		clientCertSecretsDir: o.ClientCertSecretsDir,
 	}
 
 	klog.Info("Driver: ", d.name)
@@ -237,11 +250,17 @@ func (d *Driver) SetupNodeService(nodeID, nodeAZ string, md metadata.IMetadata) 
 
 	d.addNodeServiceCapabilities(nscaps)
 
+	clientCerts, err := d.startClientCertManager()
+	if err != nil {
+		return err
+	}
+
 	d.ns = &nodeServer{
 		d:                 d,
 		metadata:          effectiveMD,
 		supportsNodeStage: supportsNodeStage,
 		nodeStageCache:    make(map[volumeID]stageCacheEntry),
+		clientCerts:       clientCerts,
 	}
 	return nil
 }

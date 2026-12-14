@@ -237,6 +237,10 @@ func (c fakeManilaClient) RevokeAccess(_ context.Context, shareID string, access
 	return nil
 }
 
+func (c fakeManilaClient) IssueAccessCertificate(_ context.Context, _, _ string) (*manilaclient.AccessCertificate, error) {
+	return nil, gophercloud.ErrResourceNotFound{}
+}
+
 func (c fakeManilaClient) GetSnapshotByID(_ context.Context, snapID string) (*snapshots.Snapshot, error) {
 	s, ok := fakeSnapshots[strToInt(snapID)]
 	if !ok {

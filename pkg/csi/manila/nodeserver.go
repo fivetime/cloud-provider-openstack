@@ -26,6 +26,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"k8s.io/cloud-provider-openstack/pkg/client"
+	"k8s.io/cloud-provider-openstack/pkg/csi/manila/clientcert"
 	"k8s.io/cloud-provider-openstack/pkg/csi/manila/options"
 	"k8s.io/cloud-provider-openstack/pkg/csi/manila/shareadapters"
 	clouderrors "k8s.io/cloud-provider-openstack/pkg/util/errors"
@@ -41,6 +42,8 @@ type nodeServer struct {
 	// The result of NodeStageVolume is stashed away for NodePublishVolume(s) that will follow
 	nodeStageCache    map[volumeID]stageCacheEntry
 	nodeStageCacheMtx sync.RWMutex
+	// clientCerts is nil if the plugin is not set up for client certificates
+	clientCerts *clientcert.Manager
 	csi.UnimplementedNodeServer
 }
 
@@ -130,6 +133,12 @@ func (ns *nodeServer) buildVolumeContext(ctx context.Context, volID volumeID, sh
 		return nil, nil, status.Errorf(codes.InvalidArgument, "failed to build volume context for volume %s: %v", volID, err)
 	}
 
+	if usesClientCert(ns.d.shareProto, shareOpts) {
+		if err := ns.ensureClientCert(ctx, manilaClient, share, accessRights); err != nil {
+			return nil, nil, err
+		}
+	}
+
 	return
 }
 
@@ -217,6 +226,9 @@ func (ns *nodeServer) NodePublishVolume(ctx context.Context, req *csi.NodePublis
 
 	req.Secrets = secret
 	req.VolumeContext = volumeCtx
+	if usesClientCert(ns.d.shareProto, shareOpts) {
+		addClientCertMountOption(req.GetVolumeCapability())
+	}
 
 	return ns.d.csiClientBuilder.NewNodeServiceClient(csiConn).PublishVolume(ctx, req)
 }
@@ -294,6 +306,9 @@ func (ns *nodeServer) NodeStageVolume(ctx context.Context, req *csi.NodeStageVol
 
 	req.Secrets = stageSecret
 	req.VolumeContext = volumeCtx
+	if usesClientCert(ns.d.shareProto, shareOpts) {
+		addClientCertMountOption(req.GetVolumeCapability())
+	}
 
 	return ns.d.csiClientBuilder.NewNodeServiceClient(csiConn).StageVolume(ctx, req)
 }

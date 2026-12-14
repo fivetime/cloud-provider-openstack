@@ -53,6 +53,8 @@ var (
 	provideControllerService bool
 	provideNodeService       bool
 	searchOrder              string
+	clientCertDir            string
+	clientCertSecretsDir     string
 )
 
 func validateShareProtocolSelector(v string) error {
@@ -92,6 +94,9 @@ func main() {
 				NodeID:              nodeID,
 				NodeAZ:              nodeAZ,
 				PVCLister:           csi.GetPVCLister(),
+
+				ClientCertDir:        clientCertDir,
+				ClientCertSecretsDir: clientCertSecretsDir,
 			}
 
 			d, err := manila.NewDriver(opts)
@@ -161,6 +166,9 @@ func main() {
 	cmd.PersistentFlags().BoolVar(&provideControllerService, "provide-controller-service", true, "If set to true then the CSI driver does provide the controller service (default: true)")
 	cmd.PersistentFlags().BoolVar(&provideNodeService, "provide-node-service", true, "If set to true then the CSI driver does provide the node service (default: true)")
 	cmd.PersistentFlags().StringVar(&searchOrder, "search-order", "configDrive,metadataService", "The search order in which the driver retrieves metadata relating to the instance (s) in which it runs")
+
+	cmd.PersistentFlags().StringVar(&clientCertDir, "client-cert-dir", "", "directory on the node where the node service keeps its TLS client certificate for NFS shares with the parameter nfs-accessType=cert. tlshd has to read the same directory. Such shares cannot be mounted if it is empty")
+	cmd.PersistentFlags().StringVar(&clientCertSecretsDir, "client-cert-secrets-dir", "", "directory with a mounted secret that has the keys of the node stage secret, used to renew the TLS client certificate. Required if client-cert-dir is set")
 
 	code := cli.Run(cmd)
 	os.Exit(code)

@@ -45,6 +45,8 @@ Option | Default value | Description
 `--provide-node-service` | `true` | If set to true then the CSI driver does provide the node service.
 `--pvc-annotations` | `false` | If set to true then the CSI driver will use PVC annotations as an additional information when creating shares. See [Supported PVC annotations](#supported-pvc-annotations) for more info.
 `--search-order` | `configDrive,metadataService` | The search order in which the driver retrieves metadata relating to the instance in which it runs. Only effective when `--provide-node-service=true`.
+`--client-cert-dir` | _none_ | Directory on the node where the node service keeps its TLS client certificate. Required for NFS shares with `nfs-accessType: cert`. See [NFS shares with client certificates](#nfs-shares-with-client-certificates).
+`--client-cert-secrets-dir` | _none_ | Directory with a mounted secret that has the keys of the node publish secret. Used to renew the TLS client certificate. Required if `--client-cert-dir` is set.
 
 ### Controller Service volume parameters
 
@@ -63,6 +65,7 @@ Parameter | Required | Description
 `cephfs-fuseMountOptions` | _no_ | Relevant for CephFS Manila shares. Specifies mount options for CephFS FUSE client. See [CSI CephFS docs](https://github.com/ceph/ceph-csi/blob/csi-v1.0/docs/deploy-cephfs.md#configuration) for further information.
 `cephfs-clientID` | _no_ | Relevant for CephFS Manila shares. Specifies the cephx client ID when creating an access rule for the provisioned share. The same cephx client ID may be shared with multiple Manila shares. If providing access to multiple cephx client IDs, set it as a comma separated list. If no value is provided, client ID for the provisioned Manila share will be set to some unique value (PersistentVolume name).
 `nfs-shareClient` | _no_ | Relevant for NFS Manila shares. Specifies what address has access to the NFS share. Use a comma separated list for granting access to multiple IP addresses or subnets. Defaults to `0.0.0.0/0`, i.e. anyone.
+`nfs-accessType` | _no_ | Relevant for NFS Manila shares. `ip` admits clients by address (`nfs-shareClient`). `cert` admits the nodes by a TLS client certificate for the project of the share, see [NFS shares with client certificates](#nfs-shares-with-client-certificates). Defaults to `ip`.
 
 ### Node Service volume context
 
@@ -97,6 +100,18 @@ Mandatory secrets for _trustee authentication:_ `os-trustID`, `os-trusteeID`, `o
 Optionally, a custom certificate may be sourced via `os-certAuthorityPath` (path to a PEM file inside the plugin container). By default, the usual TLS verification is performed. To override this behavior and accept insecure certificates, set `os-TLSInsecure` to `true` (defaults to `false`).
 
 For a client TLS authentication use both `os-clientCertPath` and `os-clientKeyPath` (paths to TLS keypair PEM files inside the plugin container).
+
+### NFS shares with client certificates
+
+With `nfs-accessType: cert` in the storage class, the connection to the NFS server is encrypted and the server admits a node by its TLS client certificate instead of its address.
+
+* Manila has to support API version 2.100 and a back end that accepts access rules of type `cert`.
+* The nodes need a kernel with `xprtsec` support for NFS (Linux 6.5 or a backport).
+* Enable `csimanila.clientCertificates` in the chart. It sets the options of the node service and runs `tlshd` on every node.
+
+Every node generates its own private key, which never leaves the node, and has Manila sign a certificate when the first such volume is mounted. The certificate is renewed when a third of its lifetime has passed, with retries every hour. The node plugin logs an error if that fails. Watch for it: a server that restarts refuses nodes with an expired certificate, and their mounts do not recover without a remount.
+
+The identity in the certificate is the project. All clusters of a project can therefore mount each other's shares of this kind, and a node can only use shares of one project.
 
 ### Topology-aware dynamic provisioning
 

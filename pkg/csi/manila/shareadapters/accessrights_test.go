@@ -60,6 +60,9 @@ func (m *mockManilaClient) SetShareMetadata(_ context.Context, _ string, _ share
 func (m *mockManilaClient) GrantAccess(_ context.Context, _ string, _ shares.GrantAccessOptsBuilder) (*shares.AccessRight, error) {
 	return nil, nil
 }
+func (m *mockManilaClient) IssueAccessCertificate(_ context.Context, _, _ string) (*manilaclient.AccessCertificate, error) {
+	return nil, nil
+}
 func (m *mockManilaClient) GetSnapshotByID(_ context.Context, _ string) (*snapshots.Snapshot, error) {
 	return nil, nil
 }

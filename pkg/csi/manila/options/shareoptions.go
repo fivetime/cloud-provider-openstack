@@ -38,6 +38,7 @@ type ControllerVolumeContext struct {
 	CephfsKernelMountOptions string `name:"cephfs-kernelMountOptions" value:"optional"`
 	CephfsFuseMountOptions   string `name:"cephfs-fuseMountOptions" value:"optional"`
 	NFSShareClient           string `name:"nfs-shareClient" value:"default:0.0.0.0/0"`
+	NFSAccessType            string `name:"nfs-accessType" value:"default:ip" matches:"^(ip|cert)$"`
 }
 
 type NodeVolumeContext struct {
@@ -51,6 +52,7 @@ type NodeVolumeContext struct {
 	CephfsMounter            string `name:"cephfs-mounter" value:"default:fuse" matches:"^kernel|fuse$"`
 	CephfsKernelMountOptions string `name:"cephfs-kernelMountOptions" value:"optional"`
 	CephfsFuseMountOptions   string `name:"cephfs-fuseMountOptions" value:"optional"`
+	NFSAccessType            string `name:"nfs-accessType" value:"default:ip" matches:"^(ip|cert)$"`
 }
 
 var (

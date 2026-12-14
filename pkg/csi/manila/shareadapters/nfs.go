@@ -31,6 +31,29 @@ import (
 
 type NFS struct{}
 
+const (
+	nfsAccessTypeIP = "ip"
+
+	// NFSAccessTypeCert admits clients by the identity in their TLS client
+	// certificate. Manila signs certificates for the project of the share.
+	NFSAccessTypeCert = "cert"
+
+	// NFSClientCertMountOption makes the kernel present the certificate.
+	NFSClientCertMountOption = "xprtsec=mtls"
+)
+
+// NFSCertIdentity returns the URI in the certificates that Manila signs for
+// the project of the share.
+func NFSCertIdentity(share *shares.Share) string {
+	return "urn:openstack:project:" + share.ProjectID
+}
+
+// NFSCertAccessTo returns the access_to value of the rule that admits the
+// project of the share.
+func NFSCertAccessTo(share *shares.Share) string {
+	return "URI:" + NFSCertIdentity(share)
+}
+
 var _ ShareAdapter = &NFS{}
 
 func (NFS) GetOrGrantAccesses(ctx context.Context, args *GrantAccessArgs) ([]shares.AccessRight, error) {
@@ -43,14 +66,19 @@ func (NFS) GetOrGrantAccesses(ctx context.Context, args *GrantAccessArgs) ([]sha
 		}
 	}
 
+	accessType := nfsAccessTypeIP
 	accessToList := strings.Split(args.Options.NFSShareClient, ",")
+	if args.Options.NFSAccessType == NFSAccessTypeCert {
+		accessType = NFSAccessTypeCert
+		accessToList = []string{NFSCertAccessTo(args.Share)}
+	}
 
 	for _, at := range accessToList {
 		// Try to find the access right
 		found := false
 		for _, r := range rights {
-			if r.AccessTo == at && r.AccessType == "ip" && r.AccessLevel == "rw" {
-				klog.V(4).Infof("IP access right %s for share %s already exists", at, args.Share.Name)
+			if r.AccessTo == at && r.AccessType == accessType && r.AccessLevel == "rw" {
+				klog.V(4).Infof("%s access right %s for share %s already exists", accessType, at, args.Share.Name)
 				found = true
 				break
 			}
@@ -58,7 +86,7 @@ func (NFS) GetOrGrantAccesses(ctx context.Context, args *GrantAccessArgs) ([]sha
 		// Not found, create it
 		if !found {
 			right, err := args.ManilaClient.GrantAccess(ctx, args.Share.ID, shares.GrantAccessOpts{
-				AccessType:  "ip",
+				AccessType:  accessType,
 				AccessLevel: "rw",
 				AccessTo:    at,
 			})

@@ -30,6 +30,8 @@ ARG ALPINE_IMAGE=alpine:3.23.2
 
 # cinder-csi-plugin uses Debian as a base image
 ARG DEBIAN_IMAGE=registry.k8s.io/build-image/debian-base:bookworm-v1.0.6
+# needed for a recent ktls-utils
+ARG UBUNTU_IMAGE=ubuntu:26.04
 
 ################################################################################
 ##                              BUILD STAGE                                   ##
@@ -203,6 +205,25 @@ LABEL name="manila-csi-plugin" \
       help="none"
 
 ENTRYPOINT ["/bin/manila-csi-plugin"]
+
+##
+## nfs-tlshd
+##
+# tlshd does the TLS handshakes of the kernel's NFS client. Several supported
+# node distributions ship a version that cannot verify a server by IP address.
+FROM ${UBUNTU_IMAGE} AS nfs-tlshd
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ktls-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+LABEL name="nfs-tlshd" \
+      license="GPL-2.0" \
+      description="TLS handshake daemon for NFS mounts of the Manila CSI Plugin" \
+      summary="TLS handshake daemon for NFS" \
+      help="none"
+
+ENTRYPOINT ["/usr/sbin/tlshd", "--stderr", "--config", "/etc/tlshd.conf"]
 
 ##
 ## octavia-ingress-controller
